@@ -30,5 +30,8 @@ if [[ "${BUILD_DX}" == "TRUE" ]]; then
     /ctx/bazzite-dx/build.sh
 fi
 
+# Fork customizations, applied to every variant
+/ctx/fork/build.sh
+
 # Finalize
 /ctx/reset-mtimes.sh
