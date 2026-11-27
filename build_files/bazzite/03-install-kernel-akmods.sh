@@ -56,6 +56,10 @@ dnf5 -y install \
     /tmp/kernel-rpms/kernel-modules-*.rpm \
     /tmp/kernel-rpms/kernel-devel-*.rpm
 
+# kernel-devel can pull a newer libzstd than the zstd binary, which breaks
+# anything that shells out to zstd (dracut, steam-bootstrap). Keep them in sync.
+dnf5 -y upgrade zstd
+
 # -- Versionlock kernel packages --
 # Prevent kernel packages from being updated by dnf.
 echo "==> Version locking kernel packages..."
