@@ -42,6 +42,9 @@ dnf5 config-manager addrepo --from-repofile="https://packages.microsoft.com/yumr
 dnf5 config-manager setopt vscode-yum.enabled=0
 dnf5 install --enable-repo="vscode-yum" -y code
 
+# The base image ships Fedora's Docker (moby-engine), which conflicts with docker-ce.
+dnf5 -y remove moby-engine docker-compose docker-buildx
+
 dnf5 config-manager addrepo --from-repofile="https://download.docker.com/linux/fedora/docker-ce.repo"
 dnf5 config-manager setopt docker-ce-stable.enabled=0
 dnf5 install --enable-repo="docker-ce-stable" -y \
