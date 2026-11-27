@@ -30,3 +30,9 @@ sed -i 's|^SHELL=.*|SHELL=/usr/bin/zsh|' /etc/default/useradd
 # Terra is still enabled at this point in the build (finalize.sh disables it).
 echo "==> Installing Ghostty..."
 dnf5 -y install ghostty
+
+# -- zstd binary/library version sync --
+# kernel-devel pulls a newer libzstd from Fedora updates without the zstd
+# binary, and dracut aborts on the mismatch when compressing the initramfs.
+echo "==> Syncing zstd with libzstd..."
+dnf5 -y upgrade zstd
