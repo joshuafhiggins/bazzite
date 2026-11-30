@@ -33,7 +33,12 @@ declare -a KERNEL_PACKAGES=(
     "kernel-tools"
 )
 
+# The base image may not ship every package (e.g. kernel-tools-libs), so skip missing ones.
 for pkg in "${KERNEL_PACKAGES[@]}"; do
+    if ! rpm -q "${pkg}" &>/dev/null; then
+        echo "    Skipping '${pkg}' (not installed)"
+        continue
+    fi
     echo "    Erasing '${pkg}'..."
     rpm --erase "${pkg}" --nodeps
 done
