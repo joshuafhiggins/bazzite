@@ -278,7 +278,16 @@ jobs:
       # cosign-verifies the chunkah image itself as part of that command.
       # Unconditional (no PR guard) since rechunk runs on every build, not
       # just publishable ones.
+      # GitHub release downloads flake intermittently (HTTP 618), so retry once.
       - name: Install Cosign
+        id: install-cosign
+        continue-on-error: true
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: "v3.1.3"
+
+      - name: Install Cosign (retry)
+        if: steps.install-cosign.outcome == 'failure'
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
         with:
           cosign-release: "v3.1.3"
@@ -295,12 +304,21 @@ jobs:
           ref="$(jq -er .ref rechunk.json)"
           echo "ref=${ref}" >> "$GITHUB_OUTPUT"
 
+      # GitHub release downloads flake intermittently (HTTP 618), so retry once.
       - name: Setup Syft
         id: setup-syft
         if: github.event_name != 'pull_request'
+        continue-on-error: true
         uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           # FIXME: a renovate rule for this would be nice
+          syft-version: v1.44.0
+
+      - name: Setup Syft (retry)
+        id: setup-syft-retry
+        if: github.event_name != 'pull_request' && steps.setup-syft.outcome == 'failure'
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
           syft-version: v1.44.0
 
       - name: Generate SBOM
@@ -309,7 +327,7 @@ jobs:
         env:
           IMAGE: ${{ matrix.image }}
           VERSION_TAG: ${{ steps.resolve.outputs.source_version_tag }}
-          SYFT_CMD: ${{ steps.setup-syft.outputs.cmd }}
+          SYFT_CMD: ${{ steps.setup-syft.outputs.cmd || steps.setup-syft-retry.outputs.cmd }}
         run: |
           ./build.py sbom \
             --image "${IMAGE}" \
@@ -346,7 +364,7 @@ jobs:
           set -euo pipefail
           GOSS_VERSION=v0.4.10
           # goss release tarballs use linux_x86_64 naming for amd64 systems.
-          curl -fL \
+          curl -fL --retry 5 --retry-all-errors \
             "https://github.com/goss-org/goss/releases/download/${GOSS_VERSION}/goss_${GOSS_VERSION#v}_linux_x86_64.tar.gz" \
             -o /tmp/goss.tar.gz
           tar -xzf /tmp/goss.tar.gz -C /usr/local/bin goss
@@ -354,7 +372,7 @@ jobs:
           chmod +rx /usr/local/bin/goss
           /usr/local/bin/goss --version >/dev/null
           rm -f /tmp/goss.tar.gz
-          curl -fL \
+          curl -fL --retry 5 --retry-all-errors \
             "https://github.com/goss-org/goss/releases/download/${GOSS_VERSION}/dgoss" \
             -o /usr/local/bin/dgoss
           chmod +rx /usr/local/bin/dgoss
