@@ -286,6 +286,10 @@ jobs:
         with:
           cosign-release: "v3.1.3"
 
+      - name: Wait before retrying Install Cosign
+        if: steps.install-cosign.outcome == 'failure'
+        run: sleep 30
+
       - name: Install Cosign (retry)
         if: steps.install-cosign.outcome == 'failure'
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
@@ -313,6 +317,10 @@ jobs:
         with:
           # FIXME: a renovate rule for this would be nice
           syft-version: v1.44.0
+
+      - name: Wait before retrying Setup Syft
+        if: github.event_name != 'pull_request' && steps.setup-syft.outcome == 'failure'
+        run: sleep 30
 
       - name: Setup Syft (retry)
         id: setup-syft-retry
