@@ -30,3 +30,16 @@ sed -i 's|^SHELL=.*|SHELL=/usr/bin/zsh|' /etc/default/useradd
 # Terra is still enabled at this point in the build (finalize.sh disables it).
 echo "==> Installing Ghostty..."
 dnf5 -y install ghostty
+
+# -- reims-vgpu build dependencies --
+# Lets reims-vgpu's install script build in place on the immutable image.
+echo "==> Installing reims-vgpu build dependencies..."
+dnf5 -y install \
+    gcc-c++ git ninja-build cmake clang \
+    glib2-devel pixman-devel libslirp-devel libfdt-devel \
+    pipewire-devel pulseaudio-libs-devel alsa-lib-devel \
+    libusb1-devel spice-server-devel gnutls-devel \
+    libX11-devel libXext-devel libXrandr-devel libXcursor-devel \
+    libXi-devel libXfixes-devel libXScrnSaver-devel libXtst-devel \
+    libxkbcommon-devel wayland-devel libdecor-devel libglvnd-devel \
+    libdrm-devel mesa-libgbm-devel dbus-devel systemd-devel gtk3-devel
