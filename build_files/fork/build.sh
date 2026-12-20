@@ -33,8 +33,10 @@ dnf5 -y install ghostty
 
 # -- reims-vgpu build dependencies --
 # Lets reims-vgpu's install script build in place on the immutable image.
+# mesa-libgbm-devel must come from terra-mesa to match Bazzite's patched Mesa;
+# NVIDIA builds have already disabled that repo by now, so enable it here.
 echo "==> Installing reims-vgpu build dependencies..."
-dnf5 -y install \
+dnf5 -y install --enablerepo=terra-mesa \
     gcc-c++ git ninja-build cmake clang \
     glib2-devel pixman-devel libslirp-devel libfdt-devel \
     pipewire-devel pulseaudio-libs-devel alsa-lib-devel \
