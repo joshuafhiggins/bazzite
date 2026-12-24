@@ -78,6 +78,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The Gitea runner image, unlike GitHub's, ships without the container tools.
+      - name: Install skopeo
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends skopeo jq
       - name: Compute matrix
         id: matrix
         run: echo "matrix=$(./build.py matrix)" >> "$GITHUB_OUTPUT"
@@ -106,6 +111,12 @@ jobs:
     steps:
       - name: Show disk space
         run: sudo df -h
+
+      # The Gitea runner image, unlike GitHub's, ships without the container tools.
+      - name: Install container tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends podman buildah skopeo jq fuse-overlayfs uidmap
 
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
