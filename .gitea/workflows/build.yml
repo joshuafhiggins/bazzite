@@ -42,6 +42,8 @@ concurrency:
 
 env:
   REPO_OWNER: ${{ github.repository_owner }}
+  # Images are pushed to, and signed in, this Gitea instance's container registry.
+  REGISTRY: gitcoffee.dev
 
 jobs:
   shellcheck:
@@ -83,7 +85,7 @@ jobs:
         run: |
           ./build.py version \
             --ref-name "${{ github.ref_name }}" \
-            --push-registry "ghcr.io/${REPO_OWNER,,}" \
+            --push-registry "${REGISTRY}/${REPO_OWNER,,}" \
             > version.json
           version="$(jq -er .version version.json)"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
@@ -97,9 +99,6 @@ jobs:
       actions: read
       contents: read
       packages: write
-      id-token: write
-      attestations: write
-      artifact-metadata: write
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.compute-matrix.outputs.matrix) }}
@@ -146,7 +145,7 @@ jobs:
             --sha "${{ github.sha }}" \
             --pr-number "${{ github.event.pull_request.number }}" \
             --image-vendor "${{ steps.repo_owner_case.outputs.lowercase }}" \
-            --push-registry "ghcr.io/${{ steps.repo_owner_case.outputs.lowercase }}" \
+            --push-registry "${REGISTRY}/${{ steps.repo_owner_case.outputs.lowercase }}" \
             --version "${{ needs.compute-matrix.outputs.version }}" \
             > resolved.json
           jq . resolved.json
@@ -388,14 +387,16 @@ jobs:
       - name: Run goss tests
         run: ./build.py test --ref "${{ steps.rechunk.outputs.ref }}"
 
-      - name: Login to GitHub Container Registry
+      # REGISTRY_TOKEN is a Gitea access token for the repo owner with package write scope.
+      - name: Login to container registry
         if: github.event_name != 'pull_request'
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: |
-          echo ${{ secrets.GITHUB_TOKEN }} | podman login ghcr.io -u ${{ github.actor }} --password-stdin
-          echo ${{ secrets.GITHUB_TOKEN }} | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          echo "${REGISTRY_TOKEN}" | podman login "${REGISTRY}" -u "${REPO_OWNER}" --password-stdin
+          echo "${REGISTRY_TOKEN}" | docker login "${REGISTRY}" -u "${REPO_OWNER}" --password-stdin
 
-      # Push the image to GHCR (Image Registry)
-      - name: Push to GHCR
+      - name: Push to registry
         id: push
         if: github.event_name != 'pull_request'
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
@@ -423,10 +424,12 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
 
-      - name: Login to GitHub Container Registry with ORAS
+      - name: Login to container registry with ORAS
         if: github.event_name != 'pull_request'
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: |
-          echo ${{ secrets.GITHUB_TOKEN }} | oras login ghcr.io -u ${{ github.actor }} --password-stdin
+          echo "${REGISTRY_TOKEN}" | oras login "${REGISTRY}" -u "${REPO_OWNER}" --password-stdin
 
       - name: Upload SBOM
         if: github.event_name != 'pull_request'
@@ -445,14 +448,6 @@ jobs:
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
         run: ./build.py sign --ref "${{ steps.resolve.outputs.output_image }}@${{ steps.upload-sbom.outputs.sbom_digest }}"
-
-      - name: Attestation
-        if: github.event_name != 'pull_request'
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ${{ steps.resolve.outputs.output_image }}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
 
       - name: Final image size summary
         if: always() && steps.rechunk.outcome == 'success'
