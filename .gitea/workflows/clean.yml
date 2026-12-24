@@ -14,7 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -27,12 +26,42 @@ jobs:
         id: images
         run: echo "packages=$(./build.py images | jq -r 'join(",")')" >> "$GITHUB_OUTPUT"
 
+      # dataaxiom/ghcr-cleanup-action only speaks GitHub's packages API, so this
+      # does the same through Gitea's: per image, keep the newest 7 tags and the
+      # newest 7 digest versions (untagged manifests, signatures, SBOMs), and
+      # delete anything else older than 90 days.
       - name: Delete Images Older Than 90 Days
-        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          packages: ${{ steps.images.outputs.packages }}
-          older-than: 90 days
-          delete-orphaned-images: true
-          keep-n-tagged: 7
-          keep-n-untagged: 7
+        env:
+          PACKAGES: ${{ steps.images.outputs.packages }}
+          API: ${{ github.server_url }}/api/v1
+          OWNER: ${{ github.repository_owner }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        shell: python3 {0}
+        run: |
+          import json, os, urllib.parse, urllib.request
+          from datetime import datetime, timedelta, timezone
+
+          KEEP = 7
+          cutoff = datetime.now(timezone.utc) - timedelta(days=90)
+          api, owner = os.environ["API"], os.environ["OWNER"].lower()
+          headers = {"Authorization": f"token {os.environ['REGISTRY_TOKEN']}"}
+
+          def request(method, url):
+              with urllib.request.urlopen(urllib.request.Request(url, method=method, headers=headers)) as r:
+                  return json.load(r) if method == "GET" else None
+
+          def versions(name):
+              found, page = [], 1
+              while batch := request("GET", f"{api}/packages/{owner}?type=container&q={urllib.parse.quote(name)}&limit=50&page={page}"):
+                  found += [v for v in batch if v["name"] == name]
+                  page += 1
+              return found
+
+          for name in os.environ["PACKAGES"].split(","):
+              vs = sorted(versions(name), key=lambda v: datetime.fromisoformat(v["created_at"]), reverse=True)
+              tagged = [v for v in vs if not v["version"].startswith("sha256")]
+              digests = [v for v in vs if v["version"].startswith("sha256")]
+              for v in tagged[KEEP:] + digests[KEEP:]:
+                  if datetime.fromisoformat(v["created_at"]) < cutoff:
+                      print(f"Deleting {name}:{v['version']}")
+                      request("DELETE", f"{api}/packages/{owner}/container/{name}/{urllib.parse.quote(v['version'], safe='')}")

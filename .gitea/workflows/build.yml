@@ -2,20 +2,6 @@ name: Build Bazzite
 on:
   schedule:
     - cron: "40 4 * * 1" # 4:40 utc monday
-  pull_request:
-    branches:
-      - testing
-      - unstable
-    paths-ignore:
-      - "**.md"
-      - "**.txt"
-      - "installer/**"
-      - "repo_content/**"
-      - "spec_files/**"
-      - "post_install_files/**"
-      - "press_kit/**"
-      - "docs/**"
-      - ".github/workflows/build_iso*.yml"
   push:
     branches:
       - testing
@@ -116,7 +102,7 @@ jobs:
       - name: Install container tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends podman buildah skopeo jq fuse-overlayfs uidmap
+          sudo apt-get install -y --no-install-recommends podman buildah skopeo jq fuse-overlayfs uidmap gh
 
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
@@ -181,7 +167,7 @@ jobs:
         continue-on-error: true
         env:
           docs_repo: ublue-os/docs.bazzite.gg
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GH_PUBLIC_TOKEN }}
         run: |
           DOCS_DIR="${{ github.workspace }}/system_files/desktop/shared/usr/share/ublue-os/docs/html"
           mkdir -p $DOCS_DIR
@@ -247,10 +233,11 @@ jobs:
           fi
 
       # Build image using buildah and save it to raw-img
+      # Build scripts call api.github.com through ghcurl, so this needs a GitHub token.
       - name: Build Image
         id: build_image
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GH_PUBLIC_TOKEN }}
         run: |
           ./build.py build \
             --image "${{ matrix.image }}" \
@@ -371,7 +358,7 @@ jobs:
 
       - name: Upload package versions
         if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: christopherhx/gitea-upload-artifact@8818363695ca2d5782c64f6453273341374767b7 # v7, stock v4+ refuses to run on Gitea
         with:
           name: packages-${{ matrix.image }}
           path: ${{ steps.packages.outputs.path }}
