@@ -13,5 +13,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # Same as ublue-os/just-action, which has no token input. setup-just queries
+      # api.github.com for releases, so it needs a GitHub token, not the Gitea one.
+      - name: Install just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          github-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
       - name: Check just syntax
-        uses: ublue-os/just-action@30ab4659369934b65b655bf8d2fa4ddd6547d384 # v3
+        run: |
+          find "./" -type f -name "*.just" | while read -r file; do
+            echo "Checking syntax: $file"
+            just --unstable --fmt --check -f "$file"
+          done

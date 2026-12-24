@@ -48,11 +48,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 ./.github/workflows/changelog.py \
+          python3 ./.gitea/workflows/changelog.py \
             "${{ steps.get-target.outputs.target }}" \
             ./output.env ./changelog.md --workdir . --handwritten "${{ github.event.inputs.handwritten }}" \
             --packages-dir packages-in --packages-out packages.json \
-            --registry "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+            --registry "gitcoffee.dev/${GITHUB_REPOSITORY_OWNER,,}"
           source ./output.env
           echo "title=${TITLE}" >> $GITHUB_OUTPUT
           echo "tag=${TAG}" >> $GITHUB_OUTPUT
@@ -62,6 +62,8 @@ jobs:
         with:
           cosign-release: 'v2.6.5'
 
+      # Verifies against the public half of SIGNING_SECRET, since the repo's
+      # cosign.pub is Universal Blue's key.
       - name: Sign and verify release manifest
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_SECRET }}
@@ -69,7 +71,8 @@ jobs:
           cosign sign-blob -y --key env://SIGNING_KEY packages.json \
             --output-signature packages.json.sig \
             --new-bundle-format --bundle packages.json.sigstore.json
-          cosign verify-blob --key cosign.pub --new-bundle-format \
+          cosign public-key --key env://SIGNING_KEY > "${RUNNER_TEMP}/cosign.pub"
+          cosign verify-blob --key "${RUNNER_TEMP}/cosign.pub" --new-bundle-format \
             --bundle packages.json.sigstore.json packages.json
 
       - name: Create Release

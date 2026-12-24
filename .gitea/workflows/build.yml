@@ -50,13 +50,14 @@ jobs:
     name: ShellCheck
     permissions:
       contents: read
-    uses: ./.github/workflows/shellcheck.yml
+    uses: ./.gitea/workflows/shellcheck.yml
 
   just-syntax-check:
     name: Just Syntax Check
     permissions:
       contents: read
-    uses: ./.github/workflows/just-syntax-check.yml
+    secrets: inherit
+    uses: ./.gitea/workflows/just-syntax-check.yml
 
   # Matrix has to be known before push-ghcr's jobs are scheduled, so this
   # computes it in a separate job and feeds it in via fromJson. The matrix
@@ -479,7 +480,7 @@ jobs:
     permissions:
       contents: write
     secrets: inherit
-    uses: ./.github/workflows/generate_release.yml
+    uses: ./.gitea/workflows/generate_release.yml
 
   kickoff_gamemode_news:
     name: Build Game Mode Announcements

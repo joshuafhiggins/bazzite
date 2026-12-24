@@ -45,8 +45,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
       artifact-metadata: write
     strategy:
       fail-fast: false
@@ -130,8 +128,8 @@ jobs:
 
       - name: Build Container Image
         run: |
-          BASE_IMAGE="ghcr.io/${{ steps.repo_owner_case.outputs.lowercase }}/${{ steps.get-nondeck-ref.outputs.ref }}:${{ steps.generate-tag.outputs.tag }}"
-          INSTALL_IMAGE_PAYLOAD="ghcr.io/${{ steps.repo_owner_case.outputs.lowercase }}/${{ matrix.image_name }}:${{ steps.generate-tag.outputs.tag }}"
+          BASE_IMAGE="gitcoffee.dev/${{ steps.repo_owner_case.outputs.lowercase }}/${{ steps.get-nondeck-ref.outputs.ref }}:${{ steps.generate-tag.outputs.tag }}"
+          INSTALL_IMAGE_PAYLOAD="gitcoffee.dev/${{ steps.repo_owner_case.outputs.lowercase }}/${{ matrix.image_name }}:${{ steps.generate-tag.outputs.tag }}"
           FLATPAK_DIR_SHORTNAME="${{ steps.generate-flatpak-dir-shortname.outputs.flatpak-dir-shortname }}"
 
           sudo env TMPDIR=/mnt/podman-storage/tmp podman build \
@@ -182,24 +180,16 @@ jobs:
             cosign sign-blob -y --key env://SIGNING_KEY "$iso" --output-signature "${iso}.sig"
           done
 
-      - name: Attest Build Provenance
-        id: attest
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
-        with:
-          subject-path: ${{ steps.upload-directory.outputs.iso-upload-dir }}/*.iso
-
       - name: Generate ISO Metadata JSON
         env:
           ISO_UPLOAD_DIR: ${{ steps.upload-directory.outputs.iso-upload-dir }}
-          ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
         run: |
           for iso in ${ISO_UPLOAD_DIR}/*.iso; do
             iso_name=$(basename "$iso")
             jq -n \
               --arg iso "$iso_name" \
-              --arg url "$ATTESTATION_URL" \
               --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-              '{iso: $iso, attestation_url: $url, build_date: $date}' > "${iso}.json"
+              '{iso: $iso, build_date: $date}' > "${iso}.json"
           done
 
       - name: Upload ISOs and Checksum to Job Artifacts

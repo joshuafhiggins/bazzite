@@ -6,6 +6,7 @@ name: Retag image
 
 env:
   REPO_OWNER: ${{ github.repository_owner }}
+  REGISTRY: gitcoffee.dev
 
 concurrency:
   group: ${{ github.workflow }}
@@ -38,32 +39,44 @@ jobs:
     runs-on: ubuntu-latest
     if: inputs.old_tag != ''
     needs: [safeguard-timer]
-    permissions:
-      packages: write
     steps:
       # The image registry name must be lower-case, but GitHub usernames can be capitalized.
       - name: Get lower-case equivalent of the repository owner's username
         id: repo_owner_case
         run: echo "lowercase=${REPO_OWNER,,}" >> "$GITHUB_OUTPUT"
 
-      - uses: Zeglius/ghcr-oci-retagger@1e08f1dac27d25efe1377d9a35f133731bf3d986
+      # Zeglius/ghcr-oci-retagger only logs in to ghcr.io, so copy tags with skopeo directly.
+      # Each mapping is "src_img:src_tag => dst_img:tag1,tag2,...".
+      - name: Retag images
         env:
           ver: "45"
-        with:
-          GITHUB_TOKEN: ${{ github.token }}
-          PREFIX: ghcr.io/${{ steps.repo_owner_case.outputs.lowercase }}/
-          TAG_MAPPINGS: |-
-            bazzite:${{ inputs.old_tag }}                           => bazzite:latest,stable,${{ env.ver }}
-            bazzite-deck:${{ inputs.old_tag }}                      => bazzite-deck:latest,stable,${{ env.ver }}
-            bazzite-deck-gnome:${{ inputs.old_tag }}                => bazzite-deck-gnome:latest,stable,${{ env.ver }}
-            bazzite-deck-nvidia:${{ inputs.old_tag }}               => bazzite-deck-nvidia:latest,stable,${{ env.ver }}
-            bazzite-deck-nvidia-gnome:${{ inputs.old_tag }}         => bazzite-deck-nvidia-gnome:latest,stable,${{ env.ver }}
-            bazzite-gnome:${{ inputs.old_tag }}                     => bazzite-gnome:latest,stable,${{ env.ver }}
-            bazzite-gnome-nvidia:${{ inputs.old_tag }}              => bazzite-gnome-nvidia:latest,stable,${{ env.ver }}
-            bazzite-gnome-nvidia-open:${{ inputs.old_tag }}         => bazzite-gnome-nvidia-open:latest,stable,${{ env.ver }}
-            bazzite-nvidia:${{ inputs.old_tag }}                    => bazzite-nvidia:latest,stable,${{ env.ver }}
-            bazzite-nvidia-open:${{ inputs.old_tag }}               => bazzite-nvidia-open:latest,stable,${{ env.ver }}
-            bazzite-dx:${{ inputs.old_tag }}                       => bazzite-dx:latest,stable,${{ env.ver }}
-            bazzite-dx-gnome:${{ inputs.old_tag }}                 => bazzite-dx-gnome:latest,stable,${{ env.ver }}
-            bazzite-dx-nvidia:${{ inputs.old_tag }}                => bazzite-dx-nvidia:latest,stable,${{ env.ver }}
-            bazzite-dx-nvidia-gnome:${{ inputs.old_tag }}          => bazzite-dx-nvidia-gnome:latest,stable,${{ env.ver }}
+          OLD_TAG: ${{ inputs.old_tag }}
+          PREFIX: ${{ env.REGISTRY }}/${{ steps.repo_owner_case.outputs.lowercase }}/
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "${REGISTRY_TOKEN}" | skopeo login "${REGISTRY}" -u "${REPO_OWNER}" --password-stdin
+          while read -r src _ dst; do
+            [ -n "${src}" ] || continue
+            dst_img="${dst%%:*}"
+            IFS=, read -ra tags <<< "${dst#*:}"
+            for tag in "${tags[@]}"; do
+              echo "${src} => ${dst_img}:${tag}"
+              skopeo copy --all "docker://${PREFIX}${src}" "docker://${PREFIX}${dst_img}:${tag}"
+            done
+          done <<EOF
+          bazzite:${OLD_TAG} => bazzite:latest,stable,${ver}
+          bazzite-deck:${OLD_TAG} => bazzite-deck:latest,stable,${ver}
+          bazzite-deck-gnome:${OLD_TAG} => bazzite-deck-gnome:latest,stable,${ver}
+          bazzite-deck-nvidia:${OLD_TAG} => bazzite-deck-nvidia:latest,stable,${ver}
+          bazzite-deck-nvidia-gnome:${OLD_TAG} => bazzite-deck-nvidia-gnome:latest,stable,${ver}
+          bazzite-gnome:${OLD_TAG} => bazzite-gnome:latest,stable,${ver}
+          bazzite-gnome-nvidia:${OLD_TAG} => bazzite-gnome-nvidia:latest,stable,${ver}
+          bazzite-gnome-nvidia-open:${OLD_TAG} => bazzite-gnome-nvidia-open:latest,stable,${ver}
+          bazzite-nvidia:${OLD_TAG} => bazzite-nvidia:latest,stable,${ver}
+          bazzite-nvidia-open:${OLD_TAG} => bazzite-nvidia-open:latest,stable,${ver}
+          bazzite-dx:${OLD_TAG} => bazzite-dx:latest,stable,${ver}
+          bazzite-dx-gnome:${OLD_TAG} => bazzite-dx-gnome:latest,stable,${ver}
+          bazzite-dx-nvidia:${OLD_TAG} => bazzite-dx-nvidia:latest,stable,${ver}
+          bazzite-dx-nvidia-gnome:${OLD_TAG} => bazzite-dx-nvidia-gnome:latest,stable,${ver}
+          EOF
