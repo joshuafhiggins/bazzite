@@ -69,9 +69,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends skopeo jq
+      # Gitea only builds the desktop images, not the -deck and -dx variants.
       - name: Compute matrix
         id: matrix
-        run: echo "matrix=$(./build.py matrix)" >> "$GITHUB_OUTPUT"
+        run: |
+          matrix="$(./build.py matrix | jq -c '.include |= map(select(.image | test("-(deck|dx)") | not))')"
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
       - name: Generate version tag
         id: version
         run: |
@@ -93,6 +96,8 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
+      # One image at a time: parallel builds on one host fight over its disk.
+      max-parallel: 1
       matrix: ${{ fromJson(needs.compute-matrix.outputs.matrix) }}
     steps:
       - name: Show disk space
