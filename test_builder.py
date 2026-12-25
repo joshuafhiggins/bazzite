@@ -481,7 +481,7 @@ def test_sbom_scans_mounted_image_without_exporting(capsys, caplog):
          "--version-tag", "45.20261018", "--syft-cmd", "/opt/syft"]
     )
     assert b.cmd_sbom(args) == 0
-    assert "buildah unshare" in caplog.text
+    assert "buildah mount" in caplog.text
     assert "bash localhost/custom-chunked /opt/syft bazzite-deck-45.20261018 " in caplog.text
     assert "export" not in caplog.text
     assert json.loads(capsys.readouterr().out)["sbom"].endswith("/sbom.json")

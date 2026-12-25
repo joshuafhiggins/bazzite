@@ -730,6 +730,16 @@ STALE_RECHUNK_LABELS = (
 #: Empties /run and /tmp in the raw image while keeping the directories
 #: themselves, then commits the result back under the same name. $1 is the
 #: raw image name.
+def in_mount_ns(script: str, *args: str) -> list[str]:
+    """Command running `script` with bash where it can `buildah mount`.
+
+    Rootless buildah needs `buildah unshare` for that. Root can mount directly,
+    and some hosts reject the memfd re-exec `buildah unshare` does as root.
+    """
+    bash = ["bash", "-euo", "pipefail", "-c", script, "bash", *args]
+    return bash if os.geteuid() == 0 else ["buildah", "unshare", *bash]
+
+
 SCRUB_RUN_TMP = """
 container=$(buildah from "$1")
 mnt=$(buildah mount "$container")
@@ -751,7 +761,7 @@ def cmd_rechunk(args: argparse.Namespace) -> int:
     """
     with group("Emptying /run and /tmp"):
         run(
-            ["buildah", "unshare", "bash", "-euo", "pipefail", "-c", SCRUB_RUN_TMP, "bash", args.raw_image],
+            in_mount_ns(SCRUB_RUN_TMP, args.raw_image),
             dry_run=args.dry_run,
         )
 
@@ -826,7 +836,7 @@ def cmd_rechunk(args: argparse.Namespace) -> int:
     return 0
 
 
-#: Shell run under `buildah unshare` that mounts an image's rootfs in place
+#: Shell run via in_mount_ns() that mounts an image's rootfs in place
 #: (via a throwaway working container) and runs syft over it. $1 is the
 #: image, $2 the syft binary, $3 the SBOM source name, $4 the output path.
 SYFT_ON_MOUNT = """
@@ -848,10 +858,7 @@ def cmd_sbom(args: argparse.Namespace) -> int:
     source_name = f"{args.image}-{args.version_tag}"
     env = {"SYFT_PARALLELISM": str((os.cpu_count() or 1) * 2)}
     run(
-        [
-            "buildah", "unshare", "bash", "-euo", "pipefail", "-c", SYFT_ON_MOUNT,
-            "bash", args.chunked_image, args.syft_cmd, source_name, str(sbom_path),
-        ],
+        in_mount_ns(SYFT_ON_MOUNT, args.chunked_image, args.syft_cmd, source_name, str(sbom_path)),
         dry_run=args.dry_run,
         env=env,
     )
