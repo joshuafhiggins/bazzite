@@ -103,11 +103,21 @@ jobs:
       - name: Show disk space
         run: sudo df -h
 
-      # The Gitea runner image, unlike GitHub's, ships without the container tools.
+      # The Gitea runner image, unlike GitHub's, ships without the container tools
+      # (gettext-base is for envsubst, which cosign-installer needs).
+      #
+      # The job container's own filesystem is Docker's overlayfs, which kernel
+      # overlay can't nest on, and fuse-overlayfs takes over an hour to commit an
+      # image. So container storage lives on the workspace volume, a real
+      # filesystem that Docker removes with the job.
       - name: Install container tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends podman buildah skopeo jq fuse-overlayfs uidmap gh
+          sudo apt-get install -y --no-install-recommends podman buildah skopeo jq uidmap gh gettext-base
+          storage="$(df --output=target "${GITHUB_WORKSPACE}" | tail -1)/.containers-storage"
+          sudo mkdir -p "${storage}" /var/lib/containers
+          sudo mount --bind "${storage}" /var/lib/containers
+          sudo podman info --format '{{.Store.GraphDriverName}} on {{.Store.GraphRoot}}'
 
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
