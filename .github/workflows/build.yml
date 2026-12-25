@@ -73,9 +73,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Skips the -deck, -dx and -nvidia variants, but keeps -nvidia-open.
       - name: Compute matrix
         id: matrix
-        run: echo "matrix=$(./build.py matrix)" >> "$GITHUB_OUTPUT"
+        run: |
+          matrix="$(./build.py matrix | jq -c '.include |= map(select(.image | test("-deck|-dx|-nvidia(?!-open)") | not))')"
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
       - name: Generate version tag
         id: version
         run: |
