@@ -9,12 +9,16 @@ echo "::group::Fork customizations"
 trap 'echo "::endgroup::"' EXIT
 
 # -- Helium browser --
-# The copr is only enabled for this install so it never ships enabled.
+# The copr repo is passed only to this install, so it never ships enabled. This
+# skips `dnf5 copr enable`, whose copr API call hangs on the gitcoffee runners.
 echo "==> Installing Helium..."
-dnf5 -y copr enable imput/helium
 mkdir -p "$(realpath -m /opt)"
-dnf5 -y install helium-bin
-dnf5 -y copr disable imput/helium
+helium_repo="https://download.copr.fedorainfracloud.org/results/imput/helium"
+dnf5 -y install \
+    --repofrompath="copr-helium,${helium_repo}/fedora-$(rpm -E %fedora)-$(uname -m)/" \
+    --setopt=copr-helium.gpgcheck=1 \
+    --setopt=copr-helium.gpgkey="${helium_repo}/pubkey.gpg" \
+    helium-bin
 
 # /opt points at /var/opt on the booted system, which is not part of the image.
 # Keep Helium in /usr/lib/opt and link it back at boot via tmpfiles.d.
