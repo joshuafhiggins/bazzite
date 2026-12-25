@@ -26,6 +26,9 @@ cp --archive --verbose --force \
 /ctx/bazzite/11-ublue-os-media-automount-udev.sh
 /ctx/bazzite/12-finalize.sh
 
-cp --archive --verbose --force \
+# --remove-destination replaces symlinks instead of writing through them:
+# /usr/bin/dnf links to dnf5, so a plain copy of the dnf wrapper would
+# overwrite the real dnf5 binary and leave the wrapper exec-ing itself.
+cp --archive --verbose --force --remove-destination \
     /tmp/system_files/overrides/* \
     /
