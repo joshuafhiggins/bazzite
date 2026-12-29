@@ -30,3 +30,19 @@ update-nvidia-runtime ACTION="":
     fi
 
     exit 0
+
+# Enroll the fork's NVIDIA module certificate for Secure Boot
+enroll-custom-secure-boot-key:
+    #!/usr/bin/bash
+    set -euo pipefail
+    cert=/usr/share/ublue-os/nvidia-module-signing.der
+    if [[ ! -f "$cert" ]]; then
+        echo "This image was built without a module signing key."
+        exit 1
+    fi
+    if LC_ALL=C mokutil --test-key "$cert" 2>&1 | grep -F 'is already enrolled'; then
+        exit 0
+    fi
+    echo "Choose a one-time password for the next boot."
+    sudo mokutil --import "$cert"
+    echo "Reboot and select Enroll MOK > Continue > Yes, enter that password, then reboot again."

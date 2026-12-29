@@ -202,7 +202,7 @@ jobs:
           podman pull "$(jq -r .base_image resolved.json)"
           podman pull "ghcr.io/ublue-os/akmods:${{ steps.resolve.outputs.akmods_tag }}"
           if [ "${{ steps.resolve.outputs.install_nvidia }}" == "true" ]; then
-            podman pull "ghcr.io/ublue-os/akmods-${{ steps.resolve.outputs.nvidia_flavor }}:${{ steps.resolve.outputs.akmods_tag }}"
+            podman pull "ghcr.io/ublue-os/akmods-nvidia-open:${{ steps.resolve.outputs.akmods_tag }}"
           fi
 
       - name: DNF Package Cache Prep
@@ -252,6 +252,7 @@ jobs:
       - name: Build Image
         id: build_image
         env:
+          NVIDIA_MODULE_KEY: ${{ github.event_name != 'pull_request' && steps.resolve.outputs.install_nvidia == 'true' && secrets.NVIDIA_MODULE_KEY || '' }}
           GITHUB_TOKEN: ${{ secrets.GH_PUBLIC_TOKEN }}
         run: |
           ./build.py build \

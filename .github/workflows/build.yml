@@ -29,6 +29,10 @@ on:
   merge_group:
   workflow_dispatch:
     inputs:
+      nvidia_only:
+        description: Build only NVIDIA desktop images (open and proprietary)
+        type: boolean
+        default: false
       handwritten:
         description: "Small changelog:"
 
@@ -73,11 +77,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Skips the -deck, -dx and -nvidia variants, but keeps -nvidia-open.
+      # Desktop images only. A focused dispatch leaves other tags untouched.
       - name: Compute matrix
         id: matrix
+        env:
+          NVIDIA_ONLY: ${{ inputs.nvidia_only || false }}
         run: |
-          matrix="$(./build.py matrix | jq -c '.include |= map(select(.image | test("-deck|-dx|-nvidia(?!-open)") | not))')"
+          matrix="$(./build.py matrix | jq -c '
+            .include |= map(select(.image | test("-(deck|dx)") | not))
+            | if env.NVIDIA_ONLY == "true" then
+                .include |= map(select(.image | contains("-nvidia")))
+              else . end
+          ')"
           echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
       - name: Generate version tag
         id: version
@@ -191,7 +202,7 @@ jobs:
           podman pull "$(jq -r .base_image resolved.json)"
           podman pull "ghcr.io/ublue-os/akmods:${{ steps.resolve.outputs.akmods_tag }}"
           if [ "${{ steps.resolve.outputs.install_nvidia }}" == "true" ]; then
-            podman pull "ghcr.io/ublue-os/akmods-${{ steps.resolve.outputs.nvidia_flavor }}:${{ steps.resolve.outputs.akmods_tag }}"
+            podman pull "ghcr.io/ublue-os/akmods-nvidia-open:${{ steps.resolve.outputs.akmods_tag }}"
           fi
 
       - name: DNF Package Cache Prep
@@ -240,6 +251,7 @@ jobs:
       - name: Build Image
         id: build_image
         env:
+          NVIDIA_MODULE_KEY: ${{ github.event_name != 'pull_request' && steps.resolve.outputs.install_nvidia == 'true' && secrets.NVIDIA_MODULE_KEY || '' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ./build.py build \
@@ -481,7 +493,7 @@ jobs:
   generate_release:
     name: Generate Release
     needs: [push-ghcr]
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !inputs.nvidia_only
     permissions:
       contents: write
     secrets: inherit

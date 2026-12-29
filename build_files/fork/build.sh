@@ -45,3 +45,7 @@ dnf5 -y install --enablerepo=terra-mesa \
     libXi-devel libXfixes-devel libXScrnSaver-devel libXtst-devel \
     libxkbcommon-devel wayland-devel libdecor-devel libglvnd-devel \
     libdrm-devel mesa-libgbm-devel dbus-devel systemd-devel gtk3-devel
+
+if [[ "$BUILD_NVIDIA" == TRUE ]]; then
+    /ctx/fork/build-nvidia.sh
+fi

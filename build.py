@@ -65,9 +65,6 @@ DEFAULTS = {
     "arch": "x86_64",
 }
 
-#: Kernel for the nvidia-lts images, which stay on the LTS series.
-LTS_KERNEL_VERSION = "6.18.68-ogc1.1.fc45"
-
 IMAGES: dict[str, dict] = {
     "bazzite": {
         "base_image_name": "kinoite",
@@ -115,19 +112,15 @@ IMAGES: dict[str, dict] = {
         "base_image_name": "kinoite",
         "container_target": "bazzite-nvidia",
         "nvidia_base": "bazzite",
-        "nvidia_flavor": "nvidia-lts",
+        "nvidia_flavor": "nvidia-proprietary",
         "install_nvidia": True,
-        "kernel_flavor": "ogc-lts",
-        "kernel_version": LTS_KERNEL_VERSION,
     },
     "bazzite-gnome-nvidia": {
         "base_image_name": "silverblue",
         "container_target": "bazzite-nvidia",
         "nvidia_base": "bazzite",
-        "nvidia_flavor": "nvidia-lts",
+        "nvidia_flavor": "nvidia-proprietary",
         "install_nvidia": True,
-        "kernel_flavor": "ogc-lts",
-        "kernel_version": LTS_KERNEL_VERSION,
     },
     "bazzite-nvidia-open": {
         "base_image_name": "kinoite",
@@ -714,6 +707,8 @@ def cmd_build(args: argparse.Namespace) -> int:
         cmd.append(f"--build-arg={key}={value}")
     if args.secret:
         cmd += ["--secret", args.secret]
+    if args_dict.get("BUILD_NVIDIA") == "TRUE" and os.environ.get("NVIDIA_MODULE_KEY"):
+        cmd += ["--secret", "id=NVIDIA_MODULE_KEY,env=NVIDIA_MODULE_KEY"]
     cmd += ["--tag", tag, str(REPO_ROOT)]
     run(cmd, dry_run=args.dry_run)
     log.info("built %s", tag)

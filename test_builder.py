@@ -21,7 +21,6 @@ import build as b
 # it from build.py so a Fedora or kernel bump only touches build.py.
 FEDORA = b.DEFAULTS["fedora_version"]
 KERNEL = b.DEFAULTS["kernel_version"]
-LTS_KERNEL = b.LTS_KERNEL_VERSION
 
 
 @pytest.fixture(autouse=True)
@@ -37,12 +36,8 @@ def no_ci_env(monkeypatch):
     ):
         monkeypatch.delenv(var, raising=False)
 
-# Written out by hand from the naming rules (gnome -> silverblue, nvidia ->
-# install_nvidia, plain nvidia -> nvidia-lts on the LTS kernel) rather than
-# copied from build.py's IMAGES table. The exception is nvidia_flavor on the
-# four images without nvidia: it's nvidia-open because the Containerfile
-# always pulls akmods-${NVIDIA_FLAVOR} for the image's kernel, and
-# akmods-nvidia-lts has no tag for the main kernel.
+# Only the two plain NVIDIA desktop images replace the open modules.
+# All variants use the same kernel and NVIDIA userspace package source.
 EXPECTED_VARIANTS = {
     "bazzite": {
         "base_image_name": "kinoite", "container_target": "bazzite",
@@ -76,13 +71,13 @@ EXPECTED_VARIANTS = {
     },
     "bazzite-nvidia": {
         "base_image_name": "kinoite", "container_target": "bazzite-nvidia",
-        "nvidia_base": "bazzite", "nvidia_flavor": "nvidia-lts", "install_nvidia": True,
-        "kernel_flavor": "ogc-lts", "kernel_version": LTS_KERNEL,
+        "nvidia_base": "bazzite", "nvidia_flavor": "nvidia-proprietary", "install_nvidia": True,
+        "kernel_flavor": "ogc", "kernel_version": KERNEL,
     },
     "bazzite-gnome-nvidia": {
         "base_image_name": "silverblue", "container_target": "bazzite-nvidia",
-        "nvidia_base": "bazzite", "nvidia_flavor": "nvidia-lts", "install_nvidia": True,
-        "kernel_flavor": "ogc-lts", "kernel_version": LTS_KERNEL,
+        "nvidia_base": "bazzite", "nvidia_flavor": "nvidia-proprietary", "install_nvidia": True,
+        "kernel_flavor": "ogc", "kernel_version": KERNEL,
     },
     "bazzite-nvidia-open": {
         "base_image_name": "kinoite", "container_target": "bazzite-nvidia",
@@ -136,10 +131,9 @@ def test_variant_matches_expected(image):
     assert variant.base_image == f"ghcr.io/ublue-os/{expected['base_image_name']}-main:{FEDORA}"
 
 
-@pytest.mark.parametrize("kernel", [KERNEL, LTS_KERNEL])
-def test_kernels_are_built_for_the_fedora_release(kernel):
+def test_kernel_is_built_for_the_fedora_release():
     """Catches a Fedora bump that forgets a kernel, or the reverse."""
-    assert kernel.endswith(f".fc{FEDORA}")
+    assert KERNEL.endswith(f".fc{FEDORA}")
 
 
 def test_unknown_image_raises_with_valid_list():

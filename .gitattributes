@@ -11,3 +11,6 @@
 *.json linguist-detectable=true
 *.json linguist-documentation=false
 *.json linguist-language=JSON
+
+# Unified diffs require a space on blank context lines.
+nvidia/patches/*.patch -whitespace

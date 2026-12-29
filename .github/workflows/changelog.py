@@ -30,7 +30,6 @@ STABLE_START_PATTERN = re.compile(r"\d\d\.\d")
 OTHER_START_PATTERN = lambda target: re.compile(rf"{target}-\d\d\.\d")
 TAG_NUM_PATTERN = re.compile(r"(\d+)")
 PKGREL_PATTERN = re.compile(r"\{pkgrel:[^}]+\}")
-LTS_KERNEL_PATTERN = re.compile(r"^kernel(-|$)")
 
 PATTERN_ADD = "\n| ✨ | {name} | | {version} |"
 PATTERN_CHANGE = "\n| 🔄 | {name} | {prev} | {new} |"
@@ -62,7 +61,6 @@ CHANGELOG_FORMAT = """\
 | Name | Version |
 | --- | --- |
 | **Kernel** | {pkgrel:kernel-core} |
-| **Kernel (Nvidia LTS)** | {pkgrel:kernel-core-lts} |
 | **Firmware** | {pkgrel:atheros-firmware} |
 | **Mesa** | {pkgrel:mesa-filesystem} |
 | **Gamescope** | {pkgrel:terra-gamescope} |
@@ -81,8 +79,7 @@ CHANGELOG_FORMAT = """\
 | **KDE** | {pkgrel:plasma-desktop} |
 | **Waydroid** | {pkgrel:waydroid} |
 | **Waydroid (Nvidia)** | {pkgrel:waydroid-nvidia} |
-| **Nvidia Open** | {pkgrel:nvidia-kmod-common} |
-| **Nvidia LTS** | {pkgrel:nvidia-kmod-common-lts} |
+| **Nvidia** | {pkgrel:nvidia-kmod-common} |
 
 {changes}
 
@@ -101,8 +98,6 @@ This is an automatically generated changelog for release `{curr}`."""
 BLACKLIST_VERSIONS = [
     "kernel",
     "kernel-core",
-    "kernel-lts",
-    "kernel-core-lts",
     "mesa-filesystem",
     "terra-gamescope",
     "gamescope-session",
@@ -115,7 +110,6 @@ BLACKLIST_VERSIONS = [
     "plasma-desktop",
     "atheros-firmware",
     "nvidia-kmod-common",
-    "nvidia-kmod-common-lts",
 ]
 
 PKG_ALIAS = {
@@ -345,13 +339,6 @@ def get_packages(
     return packages
 
 
-def is_nvidia(img: str, lts: bool):
-    if lts:
-        return "nvidia" in img and "nvidia-open" not in img and "deck-nvidia" not in img
-    else:
-        return "nvidia-open" in img or "deck-nvidia" in img
-
-
 def get_package_groups(
     prev_tag: str | None,
     curr_ref: str,
@@ -428,12 +415,8 @@ def get_package_groups(
 
 def get_versions(packages: dict[str, dict[str, str]]):
     versions = {}
-    for img, img_pkgs in packages.items():
+    for img_pkgs in packages.values():
         for pkg, v in img_pkgs.items():
-            if is_nvidia(img, lts=True) and (
-                "nvidia" in pkg or re.match(LTS_KERNEL_PATTERN, pkg)
-            ):
-                pkg += "-lts"
             v = re.sub(EPOCH_PATTERN, "", v)
             versions[pkg] = re.sub(FEDORA_PATTERN, "", v)
     return versions
@@ -453,8 +436,6 @@ def calculate_changes(pkgs: list[str], prev: dict[str, str], curr: dict[str, str
         if pkg in curr and curr.get(pkg, None) in blacklist_ver:
             continue
         if pkg in prev and prev.get(pkg, None) in blacklist_ver:
-            continue
-        if pkg.endswith("-lts"):
             continue
 
         if pkg not in prev:
